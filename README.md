@@ -1,70 +1,50 @@
 # python3-libs-install
 
-**Descripcion:**
+Módulo universal en **Python 3** (`actualiza_librerias.py`) para detectar, inspeccionar e instalar dependencias faltantes en cualquier proyecto Python, combinando análisis sintáctico del código (`AST`) y lectura de manifiestos del proyecto.
 
-﻿La biblioteca `actualiza_librerias` (`actualiza_librerias.py`) es un script **Python 3** que se encarga de actualizar la herramienta de gestión de paquetes `pip`, verificar y instalar las librerías faltantes en un proyecto. A continuación, te presento un breve resumen de su funcionalidad:
+## Descripción
 
-1. `**Actualización de pip**`: El script intenta actualizar pip utilizando el comando `pip install --upgrade pip`. Si falla, intentará utilizar la versión de Python para actualizar pip.
-2. `**Identificación de dependencias**`(librerias): El script analiza los archivos `.py` en el directorio actual y extrae las importaciones realizadas en cada archivo.
-3. `**Instalación de dependencias**`: El script intenta instalar las librerías faltantes utilizando `pip` o `pip3`, según sea necesario. Si falla, intentará utilizar la versión de Python para instalar la librería, segun el sistema operativo que se utilice.
+`actualiza_librerias` permite integrar un detector e instalador de dependencias en proyectos Python sin depender de expresiones regulares frágiles ni de comandos con `sudo` o `shell`. Resuelve automáticamente la raíz del proyecto, filtra módulos de la librería estándar y módulos locales, traduce alias habituales de importación a nombres de paquetes en PyPI e instala los faltantes usando el intérprete activo (`sys.executable -m pip`).
 
-La biblioteca `actualiza_librerias` proporciona cuatro funciones principales:
+## Mejoras respecto a la versión de 2024 (Gracias a Santi)
 
-* `actualizar_ pip()`: **Actualiza pip si es necesario.**
-* `identify_dependencies()`: **Identifica las dependencias de los archivos .py**
-* `install_dependencies(dependencies)`: **Instala las librerías faltantes en el proyecto.**
-* `main_lib()`: **Llama a las tres funciones anteriores.**
+* **Análisis de código con AST:** Sustituye las expresiones regulares sobre texto plano por `ast.parse` para detectar `import`, `from ... import` e importaciones dinámicas (`__import__` e `importlib.import_module`), evitando falsos positivos en comentarios, cadenas o submódulos.
+* **Lectura de manifiestos del proyecto:** Incorpora soporte para extraer dependencias declaradas desde `pyproject.toml`, `setup.cfg` y `requirements.txt` (incluyendo dependencias opcionales cuando se solicitan).
+* **Filtrado de librería estándar y módulos locales:** Combina `sys.stdlib_module_names`, `importlib.util.find_spec()`, `importlib.metadata` y el escaneo recursivo de archivos y carpetas del proyecto para no confundir módulos propios o de la librería estándar con paquetes de PyPI.
+* **Resolución automática de la raíz del proyecto:** Deja de depender únicamente del directorio actual y solo de la carpeta raíz; resuelve la raíz del proyecto mediante marcadores (`pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `.git`) o mediante el parámetro `root`.
+* **Ejecución segura y verificable de `pip`:** Reemplaza llamadas con `os.system`, `pip`/`pip3` sueltos o `sudo` por `[sys.executable, "-m", "pip", ...]`, comprobando códigos de retorno, capturando errores (`stderr`), aplicando `timeout` y devolviendo un resultado real de éxito o fallo.
+* **Traducción de alias entre importación y PyPI:** Añade `PAQUETE_PARA_MODULO` para convertir nombres de importación a nombres de distribución en PyPI (como `PIL` a `Pillow`, `cv2` a `opencv-python` o `yaml` a `PyYAML`).
+* **Soporte CLI y diagnóstico previo:** Incorpora `scan_project()` y opciones de línea de comandos como `--check`, `--dry-run`, `--ask`, `--json`, `--update-pip` e `--include-optional` para inspeccionar o simular antes de instalar.
+* **Lectura en UTF-8 y salida limpia:** Lee archivos con codificación `UTF-8` manejando errores de lectura o sintaxis sin detener el análisis, y elimina el borrado de pantalla (`cls`/`clear`) tras cada paquete instalado.
 
-Para utilizar esta biblioteca, debes importarla en tu script Python 3 utilizando la sintaxis indicada en los comentarios del código. Luego, puedes llamar a la función `main_lib()` para actualizar `pip` y verificar e instalar las librerías faltantes.
+## Funciones principales
 
-**Funcionalidades**
+* `scan_project(root=None, include_optional=False)`: Analiza importaciones del código, dependencias declaradas y paquetes faltantes sin instalar nada.
+* `identify_dependencies(root=None)`: Devuelve los nombres de módulos de terceros faltantes detectados en el código fuente.
+* `packages_to_pip(dependencies)`: Traduce alias conocidos de importación a nombres de paquete para `pip`.
+* `actualizar_pip(timeout=300)`: Actualiza `pip` para el intérprete actual sin `shell` ni privilegios elevados.
+* `install_dependencies(dependencies, timeout=300, dry_run=False)`: Instala los paquetes indicados usando `sys.executable -m pip` e informa éxitos y fallos.
+* `main_lib(root=None, actualizar=False, ask=False, dry_run=False, json_output=False, include_optional=False)`: Orquesta el escaneo y la instalación de dependencias faltantes.
 
-* Actualiza pip a la versión más reciente.
-* Instala automáticamente las librerías necesarias para ejecutar correctamente el proyecto, utilizando pip o pip3 según sea necesario.
-* Muestra un informe detallado sobre los resultados de la verificación e instalación.
+## Uso como módulo en tu proyecto
 
-**Uso**
+1. Copia `actualiza_librerias.py` en la raíz de tu proyecto o en una subcarpeta (por ejemplo, `librerias/` o `tools/`).
+2. Importa el módulo en tu script principal:
+   * En la misma carpeta: `import actualiza_librerias as lib`
+   * En una subcarpeta: `import librerias.actualiza_librerias as lib`
+3. Llama a `lib.main_lib()` (o `lib.main_lib(ask=True)` si deseas confirmación antes de instalar).
 
-Para utilizar esta librería en tu proyecto Python, simplemente importa `actualiza_librerias` y llama a la función `main_lib()`. Esta función se encargará de actualizar pip, verificar e instalar las dependencias necesarias para ejecutar correctamente el proyecto.
+### Ejemplo (`prueba.py`)
 
-Para utilizar esta librería en tu proyecto Python, sigue estos pasos:
-
-1. Coloca la libreria `actualiza_librerias` en la carpeta de tu proyecto o sub-carpeta en tu proyecto.  
-2. Importa la librería con las siguientes líneas de código:
-  * `import actualiza_librerias as lib`
-  * `import SUB_CARPETA.actualiza_librerias as lib`
-3. Llama a la función que actualiza e instala las dependencias:
-  * `lib.main_lib()`
-
-De esta manera, nunca tendrás problemas con las librerías y podrás enfocarte en desarrollar tu proyecto sin preocupaciones sobre la gestión de las dependencias.
-
-**La librería es compatible con `Windows`, `Linux` y `macOS`.**
-
-La libreria utiliza segun corresponda:
-  * `pip install`
-  * `python.exe -m pip install`
-  * `pip3 install`
-  * `sudo pip3 install`
-
-# Codigo por Pablo Otero. 15/06/2024 Python 3.11.3 
-
-# Ejemplo:
-`prueba.py`
-```
+```python
 import librerias.actualiza_librerias as lib
-lib.main_lib()
 
+# Verifica e instala dependencias faltantes (usa ask=True para pedir confirmación)
+lib.main_lib(ask=False)
+
+# Código de ejemplo de tu aplicación
 import time
-print("La hora actual es:", time.strftime("%H:%M:%S", time.localtime())) 
 
-""" 
-Aqui tu programa
-"""
-```
-Importa y ejecuta la funcion.
-`import librerias.actualiza_librerias as lib`
-`lib.main_lib()`
-Libreria de prueba con ejemplo de funcionalidad
-`import time`
-`print("La hora actual es:", time.strftime("%H:%M:%S", time.localtime()))`
-Una vez probado, puedes borrar lo anterior (time, print), y colocar tu programa (`"""Aqui tu programa"""`)
+print("La hora actual es:", time.strftime("%H:%M:%S", time.localtime()))
+
+# Aquí continúa tu programa
